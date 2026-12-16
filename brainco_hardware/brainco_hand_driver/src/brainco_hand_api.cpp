@@ -145,6 +145,15 @@ auto BraincoHandApi::get_motor_status(uint8_t slave_id) const -> std::optional<M
   return impl_->session->get_motor_status(slave_id);
 }
 
+auto BraincoHandApi::get_touch_status(uint8_t slave_id) const -> std::optional<TouchStatus>
+{
+  if (!impl_ || !impl_->session)
+  {
+    return std::nullopt;
+  }
+  return impl_->session->get_touch_status(slave_id);
+}
+
 auto BraincoHandApi::set_finger_positions_and_durations(
   uint8_t slave_id, const uint16_t * positions, const uint16_t * durations, std::size_t count)
   -> bool

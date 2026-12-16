@@ -51,6 +51,7 @@ class BraincoHandApi
 {
 public:
   static constexpr std::size_t kFingerCount{6};
+  static constexpr std::size_t kTouchFingerCount{5};
 
   struct ConnectionInfo
   {
@@ -63,6 +64,7 @@ public:
   {
     uint8_t sku_type{0};
     uint8_t hardware_type{0};
+    bool has_touch{false};
     std::string serial_number;
     std::string firmware_version;
   };
@@ -75,6 +77,18 @@ public:
     std::array<uint8_t, kFingerCount> states{};
   };
 
+  /// The fingertips' capacitive touch sensors: thumb, index, middle, ring, pinky.
+  struct TouchStatus
+  {
+    std::array<uint16_t, kTouchFingerCount> normal_forces{};      ///< 0.01 N.
+    std::array<uint16_t, kTouchFingerCount> tangential_forces{};  ///< 0.01 N.
+    /// Degrees, clockwise from the direction towards the fingertip; 65535 without a direction.
+    std::array<uint16_t, kTouchFingerCount> tangential_directions{};
+    std::array<uint32_t, kTouchFingerCount> proximities{};  ///< No unit.
+    /// High byte: counts the sensor's updates. Low byte: its error flags.
+    std::array<uint16_t, kTouchFingerCount> states{};
+  };
+
   struct ModbusConfig
   {
     std::string port{"/dev/ttyUSB0"};
@@ -84,25 +98,9 @@ public:
     std::string auto_detect_port;
   };
 
-  struct CanfdBitTiming
-  {
-    uint8_t sjw{1};
-    uint16_t brp{4};
-    uint8_t tseg1{7};
-    uint8_t tseg2{2};
-    uint8_t smp{0};
-  };
-
   struct CanfdConfig
   {
-    uint32_t device_type{33};
-    uint32_t card_index{0};
-    uint32_t channel_index{0};
-    uint32_t clock_hz{60000000};
-    CanfdBitTiming arbitration{};
-    CanfdBitTiming data{1, 0, 7, 2, 0};
-    uint32_t rx_wait_time{100};
-    uint32_t rx_buffer_size{1000};
+    std::string interface{"can0"};
     uint8_t master_id{1};
   };
 
@@ -127,6 +125,7 @@ public:
     virtual bool fetch_device_info(uint8_t slave_id, DeviceInfoData & info) const = 0;
     virtual bool ensure_physical_unit_mode(uint8_t slave_id) = 0;
     [[nodiscard]] virtual std::optional<MotorStatus> get_motor_status(uint8_t slave_id) const = 0;
+    [[nodiscard]] virtual std::optional<TouchStatus> get_touch_status(uint8_t slave_id) const = 0;
     virtual bool set_finger_positions_and_durations(
       uint8_t slave_id, const uint16_t * positions, const uint16_t * durations,
       std::size_t count) = 0;
@@ -152,6 +151,8 @@ public:
   auto ensure_physical_unit_mode(uint8_t slave_id) -> bool;
 
   auto get_motor_status(uint8_t slave_id) const -> std::optional<MotorStatus>;
+
+  auto get_touch_status(uint8_t slave_id) const -> std::optional<TouchStatus>;
 
   auto set_finger_positions_and_durations(
     uint8_t slave_id, const uint16_t * positions, const uint16_t * durations, std::size_t count)

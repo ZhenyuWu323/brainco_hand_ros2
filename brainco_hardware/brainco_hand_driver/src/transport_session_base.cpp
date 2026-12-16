@@ -42,6 +42,7 @@ bool SessionBase::fetch_device_info(uint8_t slave_id, BraincoHandApi::DeviceInfo
 
   info.sku_type = static_cast<uint8_t>(device_info->sku_type);
   info.hardware_type = static_cast<uint8_t>(device_info->hardware_type);
+  info.has_touch = device_info->hardware_type == STARK_HARDWARE_TYPE_REVO2_TOUCH;
   info.serial_number = device_info->serial_number ? device_info->serial_number : std::string{};
   info.firmware_version =
     device_info->firmware_version ? device_info->firmware_version : std::string{};
@@ -86,6 +87,33 @@ std::optional<BraincoHandApi::MotorStatus> SessionBase::get_motor_status(uint8_t
     status.speeds[index] = raw_status->speeds[index];
     status.currents[index] = raw_status->currents[index];
     status.states[index] = raw_status->states[index];
+  }
+
+  return status;
+}
+
+std::optional<BraincoHandApi::TouchStatus> SessionBase::get_touch_status(uint8_t slave_id) const
+{
+  if (!handler_)
+  {
+    return std::nullopt;
+  }
+
+  TouchDataPtr raw_status{::stark_get_touch_status(handler_, slave_id)};
+  if (!raw_status)
+  {
+    return std::nullopt;
+  }
+
+  BraincoHandApi::TouchStatus status{};
+  for (std::size_t index = 0; index < BraincoHandApi::kTouchFingerCount; ++index)
+  {
+    const auto & item = raw_status->items[index];
+    status.normal_forces[index] = item.normal_force1;
+    status.tangential_forces[index] = item.tangential_force1;
+    status.tangential_directions[index] = item.tangential_direction1;
+    status.proximities[index] = item.self_proximity1;
+    status.states[index] = item.status;
   }
 
   return status;

@@ -22,6 +22,9 @@ brainco_hardware/brainco_hand_driver/scripts/logs/*
 logs/*
 .history/*
 
+# What scripts/hand_board.sh builds on a hand board
+brainco_hardware/brainco_hand_driver/board_install/
+
 # Downloaded Stark SDK binaries and local installation state
 brainco_hardware/brainco_hand_driver/vendor/dist/shared/
 brainco_hardware/brainco_hand_driver/vendor/.sdk-platform

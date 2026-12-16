@@ -34,56 +34,11 @@
                 <xacro:if value="${'auto_detect_port' in left_config}">
                     <param name="auto_detect_port">${left_config['auto_detect_port']}</param>
                 </xacro:if>
-                <xacro:if value="${'can_device_type' in left_config}">
-                    <param name="can_device_type">${left_config['can_device_type']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_card_index' in left_config}">
-                    <param name="can_card_index">${left_config['can_card_index']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_channel_index' in left_config}">
-                    <param name="can_channel_index">${left_config['can_channel_index']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_clock_hz' in left_config}">
-                    <param name="can_clock_hz">${left_config['can_clock_hz']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_rx_wait_time' in left_config}">
-                    <param name="can_rx_wait_time">${left_config['can_rx_wait_time']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_rx_buffer_size' in left_config}">
-                    <param name="can_rx_buffer_size">${left_config['can_rx_buffer_size']}</param>
+                <xacro:if value="${'can_interface' in left_config}">
+                  <param name="can_interface">${left_config['can_interface']}</param>
                 </xacro:if>
                 <xacro:if value="${'can_master_id' in left_config}">
                     <param name="can_master_id">${left_config['can_master_id']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_arbitration_sjw' in left_config}">
-                    <param name="can_arbitration_sjw">${left_config['can_arbitration_sjw']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_arbitration_brp' in left_config}">
-                    <param name="can_arbitration_brp">${left_config['can_arbitration_brp']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_arbitration_tseg1' in left_config}">
-                    <param name="can_arbitration_tseg1">${left_config['can_arbitration_tseg1']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_arbitration_tseg2' in left_config}">
-                    <param name="can_arbitration_tseg2">${left_config['can_arbitration_tseg2']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_arbitration_smp' in left_config}">
-                    <param name="can_arbitration_smp">${left_config['can_arbitration_smp']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_data_sjw' in left_config}">
-                    <param name="can_data_sjw">${left_config['can_data_sjw']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_data_brp' in left_config}">
-                    <param name="can_data_brp">${left_config['can_data_brp']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_data_tseg1' in left_config}">
-                    <param name="can_data_tseg1">${left_config['can_data_tseg1']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_data_tseg2' in left_config}">
-                    <param name="can_data_tseg2">${left_config['can_data_tseg2']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_data_smp' in left_config}">
-                    <param name="can_data_smp">${left_config['can_data_smp']}</param>
                 </xacro:if>
             </hardware>
 
@@ -165,56 +120,11 @@
                 <xacro:if value="${'auto_detect_port' in right_config}">
                     <param name="auto_detect_port">${right_config['auto_detect_port']}</param>
                 </xacro:if>
-                <xacro:if value="${'can_device_type' in right_config}">
-                    <param name="can_device_type">${right_config['can_device_type']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_card_index' in right_config}">
-                    <param name="can_card_index">${right_config['can_card_index']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_channel_index' in right_config}">
-                    <param name="can_channel_index">${right_config['can_channel_index']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_clock_hz' in right_config}">
-                    <param name="can_clock_hz">${right_config['can_clock_hz']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_rx_wait_time' in right_config}">
-                    <param name="can_rx_wait_time">${right_config['can_rx_wait_time']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_rx_buffer_size' in right_config}">
-                    <param name="can_rx_buffer_size">${right_config['can_rx_buffer_size']}</param>
+                <xacro:if value="${'can_interface' in right_config}">
+                  <param name="can_interface">${right_config['can_interface']}</param>
                 </xacro:if>
                 <xacro:if value="${'can_master_id' in right_config}">
                     <param name="can_master_id">${right_config['can_master_id']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_arbitration_sjw' in right_config}">
-                    <param name="can_arbitration_sjw">${right_config['can_arbitration_sjw']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_arbitration_brp' in right_config}">
-                    <param name="can_arbitration_brp">${right_config['can_arbitration_brp']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_arbitration_tseg1' in right_config}">
-                    <param name="can_arbitration_tseg1">${right_config['can_arbitration_tseg1']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_arbitration_tseg2' in right_config}">
-                    <param name="can_arbitration_tseg2">${right_config['can_arbitration_tseg2']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_arbitration_smp' in right_config}">
-                    <param name="can_arbitration_smp">${right_config['can_arbitration_smp']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_data_sjw' in right_config}">
-                    <param name="can_data_sjw">${right_config['can_data_sjw']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_data_brp' in right_config}">
-                    <param name="can_data_brp">${right_config['can_data_brp']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_data_tseg1' in right_config}">
-                    <param name="can_data_tseg1">${right_config['can_data_tseg1']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_data_tseg2' in right_config}">
-                    <param name="can_data_tseg2">${right_config['can_data_tseg2']}</param>
-                </xacro:if>
-                <xacro:if value="${'can_data_smp' in right_config}">
-                    <param name="can_data_smp">${right_config['can_data_smp']}</param>
                 </xacro:if>
             </hardware>
 

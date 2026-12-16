@@ -43,6 +43,14 @@ void MotorStatusDeleter::operator()(CMotorStatusData * data) const
   }
 }
 
+void TouchDataDeleter::operator()(CTouchFingerData * data) const
+{
+  if (data)
+  {
+    ::free_touch_finger_data(data);
+  }
+}
+
 auto to_sdk_log_level(BraincoLogLevel level) -> LogLevel
 {
   switch (level)

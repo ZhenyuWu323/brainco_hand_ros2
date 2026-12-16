@@ -8,7 +8,7 @@ The BrainCo Hand Driver package provides a ROS2 hardware interface for BrainCo R
 
 **Communication Protocol Support:**
 - **Modbus** (Default): Serial communication with good compatibility and simple deployment
-- **CAN FD**: High-speed bus communication, supports controlling multiple hands simultaneously, requires ZLG CAN FD hardware
+- **CAN FD**: High-speed bus communication, supports controlling multiple hands simultaneously, over Linux SocketCAN
 
 ## Features
 
@@ -20,6 +20,26 @@ The BrainCo Hand Driver package provides a ROS2 hardware interface for BrainCo R
 - **Trajectory Control**: Joint trajectory controller support for smooth motion execution
 - **Auto Detection**: Support for Modbus automatic port and slave ID detection (supports both single and dual hand modes)
 
+## This Branch
+
+`locomanip-wbc-deploy`, from BrainCo's `main` at `8779027`, for the hand boards of a Booster T2:
+
+- CAN FD runs over SocketCAN, through the SDK's own support, instead of the ZLG USB adapter. The SDK is
+  v2.0.2, the version on the boards.
+- A damaged or missing answer does not stop the driver. It asks again up to three times and otherwise
+  keeps the last values. A hand that is silent for 0.5 s counts as lost; when it answers again, its
+  fingers stay where they are until a command comes that is newer than the loss.
+- The fingertips' capacitive touch sensors are read at about 50 Hz and published on `touch`
+  (`control_msgs/msg/DynamicJointState`, stamped with the time of the reading), one entry
+  `<side>_<finger>_touch` per finger: `normal_force` and `tangential_force` (N), `tangential_direction` (rad,
+  clockwise from the direction towards the fingertip, NaN without one), `proximity`, `status`.
+- Each joint also has the state interfaces `current` (A) and `motor_state` (0 idle, 1 running, 2 stalled,
+  3 turbo), which the joint state broadcaster publishes on `dynamic_joint_states`.
+- The SDK must stay at v2.0.2: v2.0.9 blocks for 2 s on a damaged answer.
+- `scripts/hand_board.sh` builds it on a T2 hand board beside Booster's driver and switches between the two.
+  `scripts/build_plugin.sh` builds the plugin with g++ alone. `test/fault_test.py` runs it against a
+  made-up hand with faults.
+
 ## Environment
 
 - Ubuntu 22.04
@@ -30,8 +50,7 @@ The BrainCo Hand Driver package provides a ROS2 hardware interface for BrainCo R
 - Modbus serial device (e.g., /dev/ttyUSB0)
 
 ### CAN FD Mode (Optional)
-- ZLG USB-CAN FD device (e.g., USBCANFD-200U)
-- ZLG CAN FD driver library (included with package)
+- A SocketCAN interface that is up as CAN FD, 1 Mbit/s and 5 Mbit/s (`can_interface` in `config/protocol_canfd_*.yaml`)
 - CAN FD bus connection
 
 ## Installation and Setup
@@ -169,7 +188,7 @@ In dual hand configuration, each hardware instance performs auto detection indep
 # Modbus mode (default, uses port and slave ID from protocol configuration file)
 ros2 launch brainco_hand_driver revo2_system.launch.py hand_type:=right
 
-# CAN FD mode (requires ZLG USB-CAN FD device)
+# CAN FD mode (SocketCAN)
 ros2 launch brainco_hand_driver revo2_system.launch.py hand_type:=right protocol:=canfd
 ```
 
@@ -179,7 +198,7 @@ ros2 launch brainco_hand_driver revo2_system.launch.py hand_type:=right protocol
 # Modbus mode (default, uses port and slave ID from protocol configuration file)
 ros2 launch brainco_hand_driver revo2_system.launch.py hand_type:=left
 
-# CAN FD mode (requires ZLG USB-CAN FD device)
+# CAN FD mode (SocketCAN)
 ros2 launch brainco_hand_driver revo2_system.launch.py hand_type:=left protocol:=canfd
 ```
 

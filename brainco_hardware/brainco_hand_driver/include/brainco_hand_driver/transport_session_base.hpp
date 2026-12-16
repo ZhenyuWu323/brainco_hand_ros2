@@ -31,6 +31,7 @@ public:
   bool fetch_device_info(uint8_t slave_id, BraincoHandApi::DeviceInfoData & info) const override;
   bool ensure_physical_unit_mode(uint8_t slave_id) override;
   std::optional<BraincoHandApi::MotorStatus> get_motor_status(uint8_t slave_id) const override;
+  std::optional<BraincoHandApi::TouchStatus> get_touch_status(uint8_t slave_id) const override;
   bool set_finger_positions_and_durations(
     uint8_t slave_id, const uint16_t * positions, const uint16_t * durations,
     std::size_t count) override;

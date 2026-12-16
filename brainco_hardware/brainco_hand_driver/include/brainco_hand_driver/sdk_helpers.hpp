@@ -43,9 +43,15 @@ struct MotorStatusDeleter
 };
 
 // Smart pointer aliases for SDK resources
+struct TouchDataDeleter
+{
+  void operator()(CTouchFingerData * data) const;
+};
+
 using DeviceConfigPtr = std::unique_ptr<CDeviceConfig, DeviceConfigDeleter>;
 using DeviceInfoPtr = std::unique_ptr<CDeviceInfo, DeviceInfoDeleter>;
 using MotorStatusPtr = std::unique_ptr<CMotorStatusData, MotorStatusDeleter>;
+using TouchDataPtr = std::unique_ptr<CTouchFingerData, TouchDataDeleter>;
 
 // Convert BraincoLogLevel to SDK LogLevel
 auto to_sdk_log_level(BraincoLogLevel level) -> LogLevel;

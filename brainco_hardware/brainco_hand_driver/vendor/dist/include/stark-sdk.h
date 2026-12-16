@@ -193,15 +193,13 @@ enum StarkHardwareType : uint8_t {
   STARK_HARDWARE_TYPE_REVO1_TOUCH = 2,
   /// Revo1 Advanced: wide voltage, multi-interface support
   STARK_HARDWARE_TYPE_REVO1_ADVANCED = 3,
-  /// Revo1 Advanced with capacitive touch sensor. Value 4 is not Revo2Touch.
+  /// Revo1 Advanced with capacitive touch sensor
   STARK_HARDWARE_TYPE_REVO1_ADVANCED_TOUCH = 4,
-  /// Revo2 Basic (no touch sensor). Revo2 hardware types start at 10.
+  /// Revo2 Basic (no touch sensor)
   STARK_HARDWARE_TYPE_REVO2_BASIC = 10,
-  /// Revo2 with capacitive touch sensor. In SDK 2.x this is value 11.
-  /// When migrating older integrations that used 4 for Revo2Touch, use this
-  /// named constant instead. Value 4 now selects Revo1AdvancedTouch.
+  /// Revo2 with capacitive touch sensor
   STARK_HARDWARE_TYPE_REVO2_TOUCH = 11,
-  /// Revo2 with pressure touch sensor
+  /// Revo2 with pressure/modulus touch sensor
   STARK_HARDWARE_TYPE_REVO2_TOUCH_PRESSURE = 12,
   /// Revo2 with 3D force matrix touch sensor
   STARK_HARDWARE_TYPE_REVO2_TOUCH_FORCE3D = 13,
@@ -299,7 +297,7 @@ struct CTouchFingerItem {
 
 /// Pressure sensor detailed data (Detailed mode)
 ///
-/// For pressure touch sensor detailed sensor point data
+/// For Modulus pressure touch sensor detailed sensor point data
 /// - Fingers: 9 sensor points
 /// - Palm: 46 sensor points
 struct PressureDetailedItem {
@@ -893,13 +891,7 @@ void data_collector_free(CDataCollector *collector);
 
 /// Initialize SDK logging.
 /// log_level: Log level (Debug, Info, Warn, Error). Default is Info.
-/// File logging is enabled in debug builds and disabled in release builds.
 void init_logging(LogLevel log_level);
-
-/// Initialize SDK logging with an explicit output mode.
-/// log_level: Log level (Debug, Info, Warn, Error). Default is Info.
-/// enable_file_logging: When true, also write to logs/revo2_<timestamp>.log.
-void init_logging_with_options(LogLevel log_level, bool enable_file_logging);
 
 /// List all available Stark serial ports.
 void list_available_ports();
@@ -1170,7 +1162,7 @@ DeviceHandler *init_from_detected(const CDetectedDevice *device);
 /// Close device handler based on protocol type.
 ///
 /// Convenience function that handles cleanup for any protocol type.
-/// Automatically closes built-in CAN adapters for CAN/CANFD protocols.
+/// Automatically closes ZQWL adapter for CAN/CANFD protocols.
 ///
 /// # Parameters
 /// - handle: Device handler to close
@@ -1724,22 +1716,9 @@ void stark_set_action_sequence(DeviceHandler *handle,
 /// For example: 0b00000001 enables only the thumb sensor.
 void stark_enable_touch_sensor(DeviceHandler *handle, uint8_t slave_id, uint8_t bits);
 
-/// Enable tactile sensors and wait for the transport operation to complete.
-///
-/// @return 0 on transport success, -1 for a null handle or operation failure.
-/// Native Modbus RTU waits for the write response (including configured retries).
-/// Custom transport callbacks must report their own response/timeout failures.
-/// Success does not confirm physical calibration completion or sensor accuracy.
-/// Keep the handle alive and do not close it concurrently with this blocking call.
-/// Do not call from an SDK transport callback holding the same device lock.
-int32_t stark_enable_touch_sensor_with_status(DeviceHandler *handle,
-                                              uint8_t slave_id,
-                                              uint8_t bits);
-
 /// Get raw channel data from the tactile sensors.
 /// Returns a pointer to `TouchRawData`; call `free_touch_raw_data` to free it.
 /// Returns NULL on failure.
-/// Revo2 uses the first 6 entries of each finger array; remaining entries are zero.
 CTouchRawData *stark_get_touch_raw_data(DeviceHandler *handle, uint8_t slave_id);
 
 /// Read 3D force, proximity and status for a single finger.
@@ -1755,16 +1734,11 @@ CTouchFingerItem *stark_get_single_touch_status(DeviceHandler *handle,
 /// Call `free_touch_finger_data` to free the result. Returns NULL on failure.
 CTouchFingerData *stark_get_touch_status(DeviceHandler *handle, uint8_t slave_id);
 
-/// Reset tactile sensor measurement channels (channel parameter adjustment / baseline update).
-///
-/// Revo2 Modbus holding registers: 4005~4009 (triggers sensor command 0x63).
-/// Used for recovering from idle bit0 (raw value error) and bit1 (raw value not updated / saturated).
+/// Reset tactile sensor measurement channels.
 /// Try to keep the fingers unloaded (no force) when executing this command.
-/// bits: Bitmask of sensors to reset, range 0~31 (0x1F for all 5 fingers).
+/// bits: Bitmask of sensors to reset, range 0~31.
 /// For example: 0b00000001 resets the first sensor.
-void stark_reset_touch_sensor(DeviceHandler *handle,
-                              uint8_t slave_id,
-                              uint8_t bits);
+void stark_reset_touch_sensor(DeviceHandler *handle, uint8_t slave_id, uint8_t bits);
 
 /// Get touch sensor type from hardware type.
 /// Returns: 0=None, 1=Capacitive, 2=Pressure
@@ -1788,34 +1762,21 @@ bool stark_uses_revo1_motor_api(uint8_t hw_type);
 /// Returns: true if uses Revo1 Touch API, false otherwise.
 bool stark_uses_revo1_touch_api(uint8_t hw_type);
 
-/// Calibrate tactile sensor parameters (zero-drift calibration / baseline reset).
-///
-/// Revo2 Modbus holding registers: 4010~4014 (triggers sensor command 0x79).
-/// Used for zero-drift calibration and recovering from idle bit2 (trigger timeout >10s).
-/// CAUTION: Do not execute when fingers are in contact with objects or under load.
-/// bits: Bitmask of sensors to calibrate, range 0~31 (0x1F for all 5 fingers).
+/// Calibrate tactile sensor parameters.
+/// bits: Bitmask of sensors to calibrate, range 0~31.
 /// For example: 0b00000001 calibrates the first sensor.
-void stark_calibrate_touch_sensor(DeviceHandler *handle, uint8_t slave_id, uint8_t bits);
-
-/// Keep fingers unloaded during calibration.
-/// Calibrate tactile sensor parameters and wait for the transport operation to complete.
-///
-/// @return 0 on transport success, -1 for a null handle or operation failure.
-/// Native Modbus RTU waits for the write response (including configured retries).
-/// Custom transport callbacks must report their own response/timeout failures.
-/// Success does not confirm physical calibration completion or sensor accuracy.
-/// Keep the handle alive and do not close it concurrently with this blocking call.
-/// Do not call from an SDK transport callback holding the same device lock.
-int32_t stark_calibrate_touch_sensor_with_status(DeviceHandler *handle,
-                                                 uint8_t slave_id,
-                                                 uint8_t bits);
+/// Use this when 3D force values are non‑zero in idle state.
+/// https://www.brainco-hz.com/docs/revolimb-hand/protocol/stark_protocol_touch.html#_5-3-%E5%8F%82%E6%95%B0%E6%A0%A1%E5%87%864105
+void stark_calibrate_touch_sensor(DeviceHandler *handle,
+                                  uint8_t slave_id,
+                                  uint8_t bits);
 
 /// Check if hardware type uses Revo2 Touch API.
 /// Revo2 Touch API has uniform sensor counts per finger (capacitive).
 /// Returns: true if uses Revo2 Touch API, false otherwise.
 bool stark_uses_revo2_touch_api(uint8_t hw_type);
 
-/// Check if hardware type uses Pressure Touch API.
+/// Check if hardware type uses Pressure/Modulus Touch API.
 /// Pressure Touch API uses completely different data structure (pressure sensors).
 /// Returns: true if uses Pressure Touch API, false otherwise.
 bool stark_uses_pressure_touch_api(uint8_t hw_type);

@@ -8,7 +8,7 @@ BrainCo Hand Driver 驱动包为 BrainCo Revo2 灵巧手提供基于 Modbus/CAN 
 
 **通信协议支持：**
 - **Modbus**（默认）：通过串口通信，兼容性好，部署简单
-- **CAN FD**：支持同时控制多只手，需 ZLG CAN FD 硬件设备
+- **CAN FD**：支持同时控制多只手，使用 Linux SocketCAN
 
 ## 特性
 
@@ -30,8 +30,7 @@ BrainCo Hand Driver 驱动包为 BrainCo Revo2 灵巧手提供基于 Modbus/CAN 
 - Modbus 串口设备（如 `/dev/ttyUSB0`）
 
 ### CAN FD 模式（可选）
-- ZLG USB-CAN FD 设备（如 USBCANFD-200U）
-- ZLG CAN FD 驱动库（已随包内置）
+- 已启用 CAN FD（1 Mbit/s 与 5 Mbit/s）的 SocketCAN 接口（`config/protocol_canfd_*.yaml` 中的 `can_interface`）
 
 ## 安装和构建
 

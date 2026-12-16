@@ -8,6 +8,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <thread>
 
 #include "brainco_hand_driver/logger_macros.hpp"
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
@@ -21,6 +22,40 @@ namespace brainco_hand_driver
 namespace
 {
 constexpr std::size_t kFingerCount{6};
+constexpr const char * kCurrentInterface{"current"};
+constexpr const char * kMotorStateInterface{"motor_state"};
+constexpr double kAmperePerMilliampere{0.001};
+constexpr int kAttempts{3};
+/// A request that took longer got no answer at all; the SDK gives up after 2 s.
+constexpr std::chrono::milliseconds kNoAnswer{200};
+/// Without a good answer for this long the hand counts as lost.
+constexpr std::chrono::milliseconds kLostAfter{500};
+constexpr std::chrono::milliseconds kRecoverPause{10};
+/// Every second cycle of a 100 Hz control loop; the sensors update at 70 Hz.
+constexpr std::chrono::milliseconds kTouchPeriod{15};
+constexpr int kTouchTimeoutsAllowed{3};
+constexpr std::chrono::minutes kReportPeriod{1};
+constexpr std::array<const char *, BraincoHandApi::kTouchFingerCount> kTouchFingers{
+  "thumb", "index", "middle", "ring", "pinky"};
+constexpr std::array<const char *, 5> kTouchQuantities{
+  "normal_force", "tangential_force", "tangential_direction", "proximity", "status"};
+constexpr double kNaN{std::numeric_limits<double>::quiet_NaN()};
+}  // namespace
+
+template <typename Request>
+auto BraincoHandHardware::ask(Request request) -> decltype(request())
+{
+  ++asked_;
+  for (int attempt = 1;; ++attempt)
+  {
+    const auto start = Clock::now();
+    auto answer = request();
+    if (answer || attempt == kAttempts || Clock::now() - start > kNoAnswer)
+    {
+      return answer;
+    }
+    ++asked_again_;
+  }
 }
 
 auto BraincoHandHardware::on_init(const hardware_interface::HardwareInfo & info)
@@ -56,7 +91,8 @@ auto BraincoHandHardware::on_init(const hardware_interface::HardwareInfo & info)
   hw_positions_.assign(joint_count, 0.0);
   hw_velocities_.assign(joint_count, 0.0);
   hw_commands_.assign(joint_count, 0.0);
-  hw_motor_states_.assign(joint_count, 0);
+  hw_currents_.assign(joint_count, 0.0);
+  hw_motor_states_.assign(joint_count, 0.0);
 
   resolved_connection_.reset();
   const char * protocol_label = config_.transport.protocol == Protocol::kCanfd ? "CANFD" : "MODBUS";
@@ -76,7 +112,8 @@ auto BraincoHandHardware::on_configure(const rclcpp_lifecycle::State & previous_
   std::fill(hw_positions_.begin(), hw_positions_.end(), 0.0);
   std::fill(hw_velocities_.begin(), hw_velocities_.end(), 0.0);
   std::fill(hw_commands_.begin(), hw_commands_.end(), 0.0);
-  std::fill(hw_motor_states_.begin(), hw_motor_states_.end(), 0);
+  std::fill(hw_currents_.begin(), hw_currents_.end(), 0.0);
+  std::fill(hw_motor_states_.begin(), hw_motor_states_.end(), 0.0);
 
   if (!open_connection())
   {
@@ -85,6 +122,10 @@ auto BraincoHandHardware::on_configure(const rclcpp_lifecycle::State & previous_
       "The hardware will not be activated. Please check the connection and try again.");
     // Return ERROR to prevent activation, but don't crash
     return hardware_interface::CallbackReturn::ERROR;
+  }
+  if (reads_touch_)
+  {
+    open_touch_topic();
   }
 
   return hardware_interface::CallbackReturn::SUCCESS;
@@ -112,7 +153,7 @@ auto BraincoHandHardware::on_activate(const rclcpp_lifecycle::State & previous_s
     return hardware_interface::CallbackReturn::ERROR;
   }
 
-  if (config_.transport.ensure_physical_mode && !ensure_physical_unit_mode())
+  if (config_.transport.ensure_physical_mode && !ask([this] { return ensure_physical_unit_mode(); }))
   {
     return hardware_interface::CallbackReturn::ERROR;
   }
@@ -128,6 +169,11 @@ auto BraincoHandHardware::on_activate(const rclcpp_lifecycle::State & previous_s
     hw_commands_[i] = hw_positions_[i];
   }
 
+  is_lost_ = false;
+  last_answer_ = Clock::now();
+  stale_command_.reset();
+  touch_timeouts_ = 0;
+  report_due_ = last_answer_ + kReportPeriod;
   is_active_ = true;
   BRAINCO_HAND_LOG_INFO("Hardware activated successfully");
   return hardware_interface::CallbackReturn::SUCCESS;
@@ -147,7 +193,7 @@ auto BraincoHandHardware::export_state_interfaces()
 {
   BRAINCO_HAND_LOG_INFO("export_state_interfaces invoked");
   std::vector<hardware_interface::StateInterface> state_interfaces;
-  state_interfaces.reserve(info_.joints.size() * 2);
+  state_interfaces.reserve(info_.joints.size() * 4);
 
   for (std::size_t i = 0; i < info_.joints.size(); ++i)
   {
@@ -156,6 +202,10 @@ auto BraincoHandHardware::export_state_interfaces()
       joint.name, hardware_interface::HW_IF_POSITION, &hw_positions_[i]));
     state_interfaces.emplace_back(hardware_interface::StateInterface(
       joint.name, hardware_interface::HW_IF_VELOCITY, &hw_velocities_[i]));
+    state_interfaces.emplace_back(
+      hardware_interface::StateInterface(joint.name, kCurrentInterface, &hw_currents_[i]));
+    state_interfaces.emplace_back(
+      hardware_interface::StateInterface(joint.name, kMotorStateInterface, &hw_motor_states_[i]));
   }
 
   return state_interfaces;
@@ -184,7 +234,129 @@ auto BraincoHandHardware::read(const rclcpp::Time & time, const rclcpp::Duration
   (void)time;
   (void)period;
 
-  return read_motor_state();
+  if (!api_.is_open())
+  {
+    BRAINCO_HAND_LOG_WARN("Skip read: API not connected");
+    return hardware_interface::return_type::ERROR;
+  }
+
+  if (is_lost_)
+  {
+    recover();
+    return hardware_interface::return_type::OK;
+  }
+
+  if (read_motor_state() == hardware_interface::return_type::OK)
+  {
+    last_answer_ = Clock::now();
+    read_touch_state();
+  }
+  else if (Clock::now() - last_answer_ > kLostAfter)
+  {
+    is_lost_ = true;
+    stale_command_ = hw_commands_;
+    BRAINCO_HAND_LOG_ERROR("The hand does not answer. Its last positions stay until it does");
+  }
+  report_damaged_answers();
+  return hardware_interface::return_type::OK;
+}
+
+auto BraincoHandHardware::recover() -> void
+{
+  // Without this pause the control loop spins when the interface is down and requests fail at once.
+  std::this_thread::sleep_for(kRecoverPause);
+
+  const auto slave_id = config_.transport.slave_id;
+  if (
+    !ask([&] { return api_.get_motor_status(slave_id); }) ||
+    (config_.transport.ensure_physical_mode && !ensure_physical_unit_mode()) ||
+    read_motor_state() != hardware_interface::return_type::OK)
+  {
+    return;
+  }
+
+  const auto now = Clock::now();
+  BRAINCO_HAND_LOG_WARN(
+    "The hand answers again after %.1f s",
+    std::chrono::duration<double>(now - last_answer_).count());
+  held_positions_ = hw_positions_;
+  last_answer_ = now;
+  is_lost_ = false;
+}
+
+auto BraincoHandHardware::open_touch_topic() -> void
+{
+  touch_node_ = rclcpp::Node::make_shared("revo2_touch");
+  touch_publisher_ = std::make_unique<realtime_tools::RealtimePublisher<TouchMessage>>(
+    touch_node_->create_publisher<TouchMessage>("touch", rclcpp::SystemDefaultsQoS()));
+
+  const auto side = joint_names_.front().substr(0, joint_names_.front().find('_') + 1);
+  auto & message = touch_publisher_->msg_;
+  for (const auto * finger : kTouchFingers)
+  {
+    message.joint_names.push_back(side + finger + "_touch");
+    auto & values = message.interface_values.emplace_back();
+    values.interface_names.assign(kTouchQuantities.begin(), kTouchQuantities.end());
+    values.values.assign(kTouchQuantities.size(), kNaN);
+  }
+}
+
+auto BraincoHandHardware::read_touch_state() -> void
+{
+  const auto start = Clock::now();
+  if (!reads_touch_ || start < touch_due_)
+  {
+    return;
+  }
+  touch_due_ = start + kTouchPeriod;
+
+  const auto touch = ask([this] { return api_.get_touch_status(config_.transport.slave_id); });
+  if (!touch)
+  {
+    if (Clock::now() - start > kNoAnswer && ++touch_timeouts_ == kTouchTimeoutsAllowed)
+    {
+      reads_touch_ = false;
+      BRAINCO_HAND_LOG_ERROR("The touch sensors do not answer and are not read any more");
+    }
+    return;
+  }
+
+  touch_timeouts_ = 0;
+  if (!touch_publisher_->trylock())
+  {
+    return;
+  }
+  auto & message = touch_publisher_->msg_;
+  message.header.stamp = touch_node_->now();
+  constexpr double kForceScale{0.01};
+  constexpr double kRadPerDegree{M_PI / 180.0};
+  constexpr uint16_t kNoDirection{0xFFFF};
+  for (std::size_t finger = 0; finger < kTouchFingers.size(); ++finger)
+  {
+    const auto direction = touch->tangential_directions[finger];
+    message.interface_values[finger].values = {
+      touch->normal_forces[finger] * kForceScale, touch->tangential_forces[finger] * kForceScale,
+      direction == kNoDirection ? kNaN : direction * kRadPerDegree,
+      static_cast<double>(touch->proximities[finger]), static_cast<double>(touch->states[finger])};
+  }
+  touch_publisher_->unlockAndPublish();
+}
+
+auto BraincoHandHardware::report_damaged_answers() -> void
+{
+  const auto now = Clock::now();
+  if (now < report_due_)
+  {
+    return;
+  }
+  if (asked_again_ > 0)
+  {
+    BRAINCO_HAND_LOG_WARN(
+      "%u damaged answers to %u requests in the last minute, asked again", asked_again_, asked_);
+  }
+  asked_ = 0;
+  asked_again_ = 0;
+  report_due_ = now + kReportPeriod;
 }
 
 auto BraincoHandHardware::read_motor_state() -> hardware_interface::return_type
@@ -195,10 +367,9 @@ auto BraincoHandHardware::read_motor_state() -> hardware_interface::return_type
     return hardware_interface::return_type::ERROR;
   }
 
-  auto status = api_.get_motor_status(config_.transport.slave_id);
+  auto status = ask([this] { return api_.get_motor_status(config_.transport.slave_id); });
   if (!status)
   {
-    BRAINCO_HAND_LOG_WARN("BraincoHandApi::get_motor_status returned no data");
     return hardware_interface::return_type::ERROR;
   }
 
@@ -216,6 +387,7 @@ auto BraincoHandHardware::read_motor_state() -> hardware_interface::return_type
     const auto raw_velocity = static_cast<double>(motor_status.speeds[i]);
     hw_positions_[i] = raw_position * config_.position_state_scale;
     hw_velocities_[i] = raw_velocity * config_.velocity_state_scale;
+    hw_currents_[i] = motor_status.currents[i] * kAmperePerMilliampere;
     hw_motor_states_[i] = motor_status.states[i];
   }
 
@@ -258,6 +430,16 @@ auto BraincoHandHardware::write(const rclcpp::Time & time, const rclcpp::Duratio
     return hardware_interface::return_type::OK;
   }
 
+  if (is_lost_)
+  {
+    return hardware_interface::return_type::OK;
+  }
+  if (stale_command_ && *stale_command_ != hw_commands_)
+  {
+    stale_command_.reset();
+  }
+  const auto & commands = stale_command_ ? held_positions_ : hw_commands_;
+
   std::array<uint16_t, kFingerCount> goal_positions{};
   std::array<uint16_t, kFingerCount> goal_durations{};
 
@@ -269,11 +451,10 @@ auto BraincoHandHardware::write(const rclcpp::Time & time, const rclcpp::Duratio
   }
   for (std::size_t i = 0; i < joint_count; ++i)
   {
-    const double desired_device = hw_commands_[i] * config_.position_command_scale;
+    const double desired_device = commands[i] * config_.position_command_scale;
     if (!std::isfinite(desired_device))
     {
-      BRAINCO_HAND_LOG_ERROR("Non-finite position command for joint %zu", i);
-      return hardware_interface::return_type::ERROR;
+      return hardware_interface::return_type::OK;
     }
     const double clamped =
       std::clamp(desired_device, config_.position_device_min, config_.position_device_max);
@@ -373,42 +554,9 @@ auto BraincoHandHardware::init_parameters(const hardware_interface::HardwareInfo
 #if ENABLE_CANFD
     else
     {
-      config_.transport.canfd.device_type = static_cast<uint32_t>(std::stoul(
-        get_parameter("can_device_type", std::to_string(config_.transport.canfd.device_type))));
-      config_.transport.canfd.card_index = static_cast<uint32_t>(std::stoul(
-        get_parameter("can_card_index", std::to_string(config_.transport.canfd.card_index))));
-      config_.transport.canfd.channel_index = static_cast<uint32_t>(std::stoul(
-        get_parameter("can_channel_index", std::to_string(config_.transport.canfd.channel_index))));
-      config_.transport.canfd.clock_hz = static_cast<uint32_t>(std::stoul(
-        get_parameter("can_clock_hz", std::to_string(config_.transport.canfd.clock_hz))));
-      config_.transport.canfd.rx_wait_time = static_cast<uint32_t>(std::stoul(
-        get_parameter("can_rx_wait_time", std::to_string(config_.transport.canfd.rx_wait_time))));
-      config_.transport.canfd.rx_buffer_size = static_cast<uint32_t>(std::stoul(get_parameter(
-        "can_rx_buffer_size", std::to_string(config_.transport.canfd.rx_buffer_size))));
-      config_.transport.canfd.master_id = static_cast<uint8_t>(std::stoul(
-        get_parameter("can_master_id", std::to_string(config_.transport.canfd.master_id))));
-
-      config_.transport.canfd.arbitration.sjw = static_cast<uint8_t>(std::stoul(get_parameter(
-        "can_arbitration_sjw", std::to_string(config_.transport.canfd.arbitration.sjw))));
-      config_.transport.canfd.arbitration.brp = static_cast<uint16_t>(std::stoul(get_parameter(
-        "can_arbitration_brp", std::to_string(config_.transport.canfd.arbitration.brp))));
-      config_.transport.canfd.arbitration.tseg1 = static_cast<uint8_t>(std::stoul(get_parameter(
-        "can_arbitration_tseg1", std::to_string(config_.transport.canfd.arbitration.tseg1))));
-      config_.transport.canfd.arbitration.tseg2 = static_cast<uint8_t>(std::stoul(get_parameter(
-        "can_arbitration_tseg2", std::to_string(config_.transport.canfd.arbitration.tseg2))));
-      config_.transport.canfd.arbitration.smp = static_cast<uint8_t>(std::stoul(get_parameter(
-        "can_arbitration_smp", std::to_string(config_.transport.canfd.arbitration.smp))));
-
-      config_.transport.canfd.data.sjw = static_cast<uint8_t>(std::stoul(
-        get_parameter("can_data_sjw", std::to_string(config_.transport.canfd.data.sjw))));
-      config_.transport.canfd.data.brp = static_cast<uint16_t>(std::stoul(
-        get_parameter("can_data_brp", std::to_string(config_.transport.canfd.data.brp))));
-      config_.transport.canfd.data.tseg1 = static_cast<uint8_t>(std::stoul(
-        get_parameter("can_data_tseg1", std::to_string(config_.transport.canfd.data.tseg1))));
-      config_.transport.canfd.data.tseg2 = static_cast<uint8_t>(std::stoul(
-        get_parameter("can_data_tseg2", std::to_string(config_.transport.canfd.data.tseg2))));
-      config_.transport.canfd.data.smp = static_cast<uint8_t>(std::stoul(
-        get_parameter("can_data_smp", std::to_string(config_.transport.canfd.data.smp))));
+      config_.transport.canfd.interface = get_parameter("can_interface", "can0");
+      config_.transport.canfd.master_id =
+        static_cast<uint8_t>(std::stoul(get_parameter("can_master_id", "1")));
     }
 #endif
 
@@ -488,10 +636,7 @@ auto BraincoHandHardware::init_parameters(const hardware_interface::HardwareInfo
   else
   {
     BRAINCO_HAND_LOG_INFO(
-      "CANFD -> device_type=%u card=%u channel=%u clock=%u rx_wait=%u rx_buf=%u master_id=%u",
-      config_.transport.canfd.device_type, config_.transport.canfd.card_index,
-      config_.transport.canfd.channel_index, config_.transport.canfd.clock_hz,
-      config_.transport.canfd.rx_wait_time, config_.transport.canfd.rx_buffer_size,
+      "CANFD -> interface=%s master_id=%u", config_.transport.canfd.interface.c_str(),
       config_.transport.canfd.master_id);
   }
 #endif
@@ -603,8 +748,9 @@ auto BraincoHandHardware::open_connection() -> bool
   }
 
   BraincoHandApi::DeviceInfoData device_info{};
-  if (api_.fetch_device_info(config_.transport.slave_id, device_info))
+  if (ask([&] { return api_.fetch_device_info(config_.transport.slave_id, device_info); }))
   {
+    reads_touch_ = device_info.has_touch;
     BRAINCO_HAND_LOG_INFO(
       "Device info -> SKU=%u hardware_type=%u serial=%s firmware=%s", device_info.sku_type,
       device_info.hardware_type,
