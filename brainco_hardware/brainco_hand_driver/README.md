@@ -37,6 +37,10 @@ The BrainCo Hand Driver package provides a ROS2 hardware interface for BrainCo R
   3 turbo), which the joint state broadcaster publishes on `dynamic_joint_states`.
 - The SDK must stay at v2.0.2: v2.0.9 blocks for 2 s on a damaged answer.
 - `scripts/hand_board.sh` builds it on a T2 hand board beside Booster's driver and switches between the two.
+  Started by it, the driver first waits until the board's clock is set, at most 2 min: a board starts in the
+  year 2000, and a jump of the clock makes a running control loop lose its 100 Hz. It also puts the SPI link
+  to the board's CAN chip at 10 MHz: at the kernel's 16.7 MHz a warm board reads damaged answers. `back`
+  restores that speed too.
   `scripts/build_plugin.sh` builds the plugin with g++ alone. `test/fault_test.py` runs it against a
   made-up hand with faults.
 
