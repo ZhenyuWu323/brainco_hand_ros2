@@ -3,7 +3,7 @@ Changelog for package revo2_driver
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 2.0.0 (2026-11-18)
------------
+------------------
 
 * Add per-joint integral velocity control with configurable gain and contribution
   limit, conditional anti-windup and lifecycle/timeout resets (2026-11-18).

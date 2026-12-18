@@ -226,15 +226,15 @@ public:
     -> bool;
 
   auto set_finger_speeds(
-    uint8_t slave_id, const int16_t * speeds, std::size_t count) 
+    uint8_t slave_id, const int16_t * speeds, std::size_t count)
     -> bool;
 
   auto set_finger_currents(
-    uint8_t slave_id, const int16_t * currents, std::size_t count) 
+    uint8_t slave_id, const int16_t * currents, std::size_t count)
     -> bool;
 
   auto set_finger_pwms(
-    uint8_t slave_id, const int16_t * pwms, std::size_t count) 
+    uint8_t slave_id, const int16_t * pwms, std::size_t count)
     -> bool;
 
   auto set_thumb_aux_lock_current(uint8_t slave_id, uint16_t current_ma) -> bool;

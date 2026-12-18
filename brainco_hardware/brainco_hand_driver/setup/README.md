@@ -3,7 +3,7 @@
 与 `Revoarm_can/setup/` 对齐：发现 → bootstrap → udev → 检查。
 
 **中文说明**：[usage_guide.md](./usage_guide.md) · [setup_changelog.md](./setup_changelog.md)（2026-05-22 目录重构）
-**包级文档**：[../doc/revo2_bimanual_modbus_serial_setup.md](../doc/revo2_bimanual_modbus_serial_setup.md)  
+**包级文档**：[../doc/revo2_bimanual_modbus_serial_setup.md](../doc/revo2_bimanual_modbus_serial_setup.md)
 **仓库记录**：`doc/5.21/Revo2二代手Modbus串口配置.md`
 
 ---

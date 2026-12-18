@@ -45,20 +45,20 @@ public:
     uint8_t slave_id, const uint16_t * positions, const uint16_t * velocities,
     std::size_t count) override;
 
-  bool set_finger_speeds(uint8_t slave_id, const int16_t * speeds, 
+  bool set_finger_speeds(uint8_t slave_id, const int16_t * speeds,
     std::size_t count) override;
 
-  bool set_finger_currents(uint8_t slave_id, const int16_t * currents, 
+  bool set_finger_currents(uint8_t slave_id, const int16_t * currents,
     std::size_t count) override;
 
-  bool set_finger_pwms(uint8_t slave_id, const int16_t * pwms, 
+  bool set_finger_pwms(uint8_t slave_id, const int16_t * pwms,
     std::size_t count) override;
 
   bool set_thumb_aux_lock_current(uint8_t slave_id, uint16_t current_ma) override;
   bool set_thumb_aux_max_current(uint8_t slave_id, uint16_t current_ma) override;
   bool set_thumb_aux_protected_current(uint8_t slave_id, uint16_t current_ma) override;
   bool set_thumb_aux_max_speed(uint8_t slave_id, uint16_t speed_deg_s) override;
-  
+
 protected:
   void set_handler(DeviceHandler * handler);
   void clear_handler();

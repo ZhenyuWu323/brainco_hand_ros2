@@ -38,7 +38,7 @@ hardware:
   # 启用自动检测：自动扫描所有可用串口，找到 Revo2 设备
   auto_detect: false
   # 快速检测模式：true 为快速模式（推荐），false 为完整检测（更慢但更准确）
-  auto_detect_quick: true 
+  auto_detect_quick: true
   # 自动检测端口提示：如果指定，只在此端口范围内检测（例如 "/dev/ttyUSB" 会检测所有 ttyUSB*）
   # 留空则检测所有可用串口
   # 对于双手配置，建议为左手和右手指定不同的端口提示，避免冲突
