@@ -263,7 +263,7 @@ ros2 launch brainco_moveit_config revo2_real_moveit.launch.py hand_type:=right
 ros2 launch brainco_moveit_config dual_revo2_real_moveit.launch.py
 ```
 
-With the default single-hand configuration, read joint names, positions and velocities from `/revo2_joint_state/joint_states`. The driver exposes raw SDK `current` and `motor_state` on `/revo2_joint_state/dynamic_joint_states`. It does not export measured joint torque. With namespaces enabled, prepend `/revo2_left` or `/revo2_right`. Use `ros2 topic list` to check remappings.
+For `revo2_system.launch.py hand_side:=right`, read joint names, positions and velocities from `/revo2_right/revo2_joint_state/joint_states`. The driver exposes raw SDK `current` and `motor_state` on `/revo2_right/revo2_joint_state/dynamic_joint_states`. It does not export measured joint torque. Replace `revo2_right` with `revo2_left` for the left hand (default), or omit the hand namespace with `use_namespace:=false`. Use `ros2 topic list` to check remappings.
 
 **Detailed Instructions**: Please refer to [brainco_hardware/brainco_hand_driver/README_CN.md](brainco_hardware/brainco_hand_driver/README_CN.md)
 
@@ -324,7 +324,7 @@ ros2 launch rm65_with_revo2_right_moveit_config rm65_with_revo2_right_moveit.lau
 
 All packages provide standard ROS 2 Topic interfaces:
 
-- **Joint States**: `/joint_states` (sensor_msgs/JointState)
+- **Joint States**: `/joint_states` (sensor_msgs/JointState, MoveIt) · `/revo2_right/revo2_joint_state/joint_states` (revo2_system.launch.py hand_side:=right)
 - **Trajectory Commands**: `/xxx_revo2_hand_controller/joint_trajectory` (trajectory_msgs/JointTrajectory)
 
 ### Action Interfaces
@@ -399,7 +399,8 @@ ros2 topic list
 ros2 action list
 
 # Monitor joint states
-ros2 topic echo /joint_states
+ros2 topic list | grep joint_states
+ros2 topic echo /revo2_right/revo2_joint_state/joint_states  # revo2_system.launch.py hand_side:=right
 ```
 
 ## Contact

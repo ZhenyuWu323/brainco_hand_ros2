@@ -263,7 +263,7 @@ ros2 launch brainco_moveit_config revo2_real_moveit.launch.py hand_type:=right
 ros2 launch brainco_moveit_config dual_revo2_real_moveit.launch.py
 ```
 
-单手默认配置下，关节名称、位置和速度由 `/revo2_joint_state/joint_states` 发布。通过 `/revo2_joint_state/dynamic_joint_states` 读取 SDK 原始电流 `current` 和电机状态码 `motor_state`。驱动未提供实测关节力矩。启用命名空间后，话题前加 `/revo2_left` 或 `/revo2_right`。可用 `ros2 topic list` 确认重映射后的话题。
+单手启动 `revo2_system.launch.py hand_side:=right` 时，关节名称、位置和速度由 `/revo2_right/revo2_joint_state/joint_states` 发布。通过 `/revo2_right/revo2_joint_state/dynamic_joint_states` 读取 SDK 原始电流 `current` 和电机状态码 `motor_state`。驱动未提供实测关节力矩。默认左手时将 `revo2_right` 换成 `revo2_left`。设置 `use_namespace:=false` 时省略手侧命名空间。可用 `ros2 topic list` 确认重映射后的话题。
 
 **详细说明**：请参阅 [brainco_hardware/brainco_hand_driver/README_CN.md](brainco_hardware/brainco_hand_driver/README_CN.md)
 
@@ -359,7 +359,7 @@ ros2 launch rm65_with_revo2_right_moveit_config rm65_with_revo2_right_moveit.lau
 
 所有功能包都提供标准的 ROS 2 Topic 接口：
 
-- **关节状态**：`/joint_states` (sensor_msgs/JointState)
+- **关节状态**：`/joint_states` (sensor_msgs/JointState, MoveIt) · `/revo2_right/revo2_joint_state/joint_states` (revo2_system.launch.py hand_side:=right)
 - **轨迹命令**：`/xxx_revo2_hand_controller/joint_trajectory` (trajectory_msgs/JointTrajectory)
 
 ### Action 接口
@@ -434,7 +434,8 @@ ros2 topic list
 ros2 action list
 
 # 监控关节状态
-ros2 topic echo /joint_states
+ros2 topic list | grep joint_states
+ros2 topic echo /revo2_right/revo2_joint_state/joint_states  # revo2_system.launch.py hand_side:=right
 ```
 
 ## 联系方式
