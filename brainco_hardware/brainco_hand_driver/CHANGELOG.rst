@@ -1,9 +1,15 @@
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-Changelog for package revo2_driver
+Changelog for package brainco_hand_driver
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-2.0.0 (2026-11-18)
+2.0.0 (2026-12-18)
 ------------------
+
+* Keep the ROS package name ``brainco_hand_driver`` across launch files,
+  plugins and tests. Import ``revo2_description`` v2.0.1 separately.
+* Add velocity commands and PID position tracking, including lifecycle
+  and controller tests. Document joint feedback and motor diagnostics.
+* Support dual-hand CAN FD integration with ``brainco_moveit_config``.
 
 * Add per-joint integral velocity control with configurable gain and contribution
   limit, conditional anti-windup and lifecycle/timeout resets (2026-11-18).
@@ -45,7 +51,7 @@ Changelog for package revo2_driver
 1.0.0 (2025-11-06)
 ------------------
 
-* Initial release of revo2_driver package
+* Initial release of brainco_hand_driver package
 * Modbus hardware interface implementation for Revo2 dexterous hands
 * Support for both left and right hand configurations
 * Integrated ros2_control with trajectory controllers

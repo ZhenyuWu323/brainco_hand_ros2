@@ -72,7 +72,7 @@ brainco_hand_ros2/
 - RViz 可视化支持
 - 完整的关节和链接定义
 
-模型包由 `vcs import` 根据 `brainco_hand.repos` 导入。模型清单和 RViz 用法见 [Revo 2 模型文档](https://github.com/BrainCoTech/revo2_description/blob/92cc697c7fa691db59404ce52344f3969a5ef7a6/README_CN.md)。
+模型包由 `vcs import` 根据 `brainco_hand.repos` 导入。模型清单和 RViz 用法见 [Revo 2 模型文档](https://github.com/BrainCoTech/revo2_description/blob/v2.0.1/README_CN.md)。
 
 ### 2. brainco_hardware
 
@@ -262,6 +262,8 @@ ros2 launch brainco_moveit_config revo2_real_moveit.launch.py hand_type:=right
 # 启动双手系统（带 MoveIt）
 ros2 launch brainco_moveit_config dual_revo2_real_moveit.launch.py
 ```
+
+单手默认配置下，关节名称、位置和速度由 `/revo2_joint_state/joint_states` 发布。通过 `/revo2_joint_state/dynamic_joint_states` 读取 SDK 原始电流 `current` 和电机状态码 `motor_state`。驱动未提供实测关节力矩。启用命名空间后，话题前加 `/revo2_left` 或 `/revo2_right`。可用 `ros2 topic list` 确认重映射后的话题。
 
 **详细说明**：请参阅 [brainco_hardware/brainco_hand_driver/README_CN.md](brainco_hardware/brainco_hand_driver/README_CN.md)
 

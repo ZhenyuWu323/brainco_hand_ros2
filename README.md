@@ -72,7 +72,7 @@ brainco_hand_ros2/
 - RViz visualization support
 - Complete joint and link definitions
 
-The model package is imported by `vcs import` from `brainco_hand.repos`. See the [Revo 2 model documentation](https://github.com/BrainCoTech/revo2_description/blob/92cc697c7fa691db59404ce52344f3969a5ef7a6/README.md).
+The model package is imported by `vcs import` from `brainco_hand.repos`. See the [Revo 2 model documentation](https://github.com/BrainCoTech/revo2_description/blob/v2.0.1/README.md).
 
 ### 2. brainco_hardware
 
@@ -262,6 +262,8 @@ ros2 launch brainco_moveit_config revo2_real_moveit.launch.py hand_type:=right
 # Launch dual-hand system
 ros2 launch brainco_moveit_config dual_revo2_real_moveit.launch.py
 ```
+
+With the default single-hand configuration, read joint names, positions and velocities from `/revo2_joint_state/joint_states`. The driver exposes raw SDK `current` and `motor_state` on `/revo2_joint_state/dynamic_joint_states`. It does not export measured joint torque. With namespaces enabled, prepend `/revo2_left` or `/revo2_right`. Use `ros2 topic list` to check remappings.
 
 **Detailed Instructions**: Please refer to [brainco_hardware/brainco_hand_driver/README_CN.md](brainco_hardware/brainco_hand_driver/README_CN.md)
 

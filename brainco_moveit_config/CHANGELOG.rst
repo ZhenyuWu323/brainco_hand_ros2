@@ -2,6 +2,12 @@
 Changelog for package brainco_moveit_config
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+1.2.0 (2026-12-18)
+------------------
+
+* Add dual-hand CAN FD launch and split trajectory controller configuration.
+* Update single- and dual-hand model loading for the separate Revo2 description.
+
 1.1.0 (2026-01-29)
 ------------------
 
